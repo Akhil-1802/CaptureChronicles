@@ -7,6 +7,11 @@ export default function SignUp() {
   const [formData, setFormData]= useState({});
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [phoneVerified, setPhoneVerified] = useState(false);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [resendTimer, setResendTimer] = useState(0);
   const navigate = useNavigate();
   const handleChnage = (e) => {
     setFormData({
@@ -14,6 +19,73 @@ export default function SignUp() {
       [e.target.id] : e.target.value,
     });
   }
+
+  const sendOTP = async () => {
+    if (!formData.phone || formData.phone.length !== 10) {
+      setError('Please enter a valid 10-digit phone number');
+      return;
+    }
+    
+    try {
+      setOtpLoading(true);
+      const res = await fetch('/api/phone/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: `91${formData.phone}` })
+      });
+      const data = await res.json();
+      
+      if (res.ok) {
+        setOtpSent(true);
+        setError(null);
+        // Start 2-minute timer
+        setResendTimer(120);
+        const timer = setInterval(() => {
+          setResendTimer(prev => {
+            if (prev <= 1) {
+              clearInterval(timer);
+              return 0;
+            }
+            return prev - 1;
+          });
+        }, 1000);
+      } else {
+        setError(data.message);
+      }
+    } catch (error) {
+      setError('Failed to send OTP');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const verifyOTP = async () => {
+    if (!otp || otp.length !== 6) {
+      setError('Please enter a valid 6-digit OTP');
+      return;
+    }
+    
+    try {
+      setOtpLoading(true);
+      const res = await fetch('/api/phone/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: `91${formData.phone}`, otp })
+      });
+      const data = await res.json();
+      
+      if (res.ok) {
+        setPhoneVerified(true);
+        setError(null);
+      } else {
+        setError(data.message);
+      }
+    } catch (error) {
+      setError('Failed to verify OTP');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -73,10 +145,34 @@ export default function SignUp() {
                       {error && <p className='text-red-500 mt-5'>{error}</p>}
                         {/* <p className="mb-4">Please login to your account</p> */}
                       <form onSubmit={handleSubmit} className='flex flex-col gap-4 pb-2'>
-                        <input type="text" placeholder='username' className='border p-3 rounded-lg' id='username' onChange={handleChnage}/>
-                        <input type="email" placeholder='email' className='border p-3 rounded-lg' id='email' onChange={handleChnage}/>
-                        <input type="password" placeholder='password' className='border p-3 rounded-lg' id='password' onChange={handleChnage}/>
-                        <button disabled={loading} className='bg-red-500 text-white p-3 rounded-lg uppercase hover:opacity-95'>{loading ? 'Loading...' : 'Sign Up'}</button>
+                        <input type="text" placeholder='username' className='border p-3 rounded-lg' id='username' onChange={handleChnage} required/>
+                        <input type="email" placeholder='email' className='border p-3 rounded-lg' id='email' onChange={handleChnage} required/>
+                        
+                        <div className='flex gap-2'>
+                          <input type="tel" placeholder='phone number' className='border p-3 rounded-lg flex-1' id='phone' onChange={handleChnage} pattern="[0-9]{10}" title="Phone number must be exactly 10 digits" required/>
+                          {!phoneVerified && (
+                            <button type="button" onClick={sendOTP} disabled={otpLoading || !formData.phone || resendTimer > 0} className='bg-blue-500 text-white px-4 rounded-lg hover:opacity-95 disabled:opacity-50'>
+                              {otpLoading ? 'Sending...' : resendTimer > 0 ? `${resendTimer}s` : otpSent ? 'Resend' : 'Verify'}
+                            </button>
+                          )}
+                          {phoneVerified && (
+                            <span className='text-green-500 px-4 py-3'>✓ Verified</span>
+                          )}
+                        </div>
+                        
+                        {otpSent && !phoneVerified && (
+                          <div className='flex gap-2'>
+                            <input type="text" placeholder='Enter 6-digit OTP' className='border p-3 rounded-lg flex-1' value={otp} onChange={(e) => setOtp(e.target.value)} maxLength="6" pattern="[0-9]{6}"/>
+                            <button type="button" onClick={verifyOTP} disabled={otpLoading || !otp} className='bg-green-500 text-white px-4 rounded-lg hover:opacity-95 disabled:opacity-50'>
+                              {otpLoading ? 'Verifying...' : 'Verify OTP'}
+                            </button>
+                          </div>
+                        )}
+                        
+                        <input type="password" placeholder='password' className='border p-3 rounded-lg' id='password' onChange={handleChnage} required/>
+                        <button disabled={loading || !phoneVerified} className='bg-red-500 text-white p-3 rounded-lg uppercase hover:opacity-95 disabled:opacity-50'>
+                          {loading ? 'Loading...' : 'Sign Up'}
+                        </button>
                       </form>
                       <div className="flex items-center justify-between pb-1">
                         <p className="mb-0 mr-2">Already have an account?</p>

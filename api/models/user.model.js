@@ -21,6 +21,10 @@ const userSchema = new mongoose.Schema(
       default:
         '/default-profile.png'    
     },
+    phone: {
+      type: String,
+      required: true,
+    },
   },
   { timestamps: true }
 );

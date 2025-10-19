@@ -5,6 +5,7 @@ import userRouter from './routes/user.route.js';
 import authRouter from './routes/auth.route.js';
 import cookieParser from 'cookie-parser';
 import listingRouter from './routes/listing.route.js';
+import phoneRouter from './routes/phone.route.js';
 import path from 'path';
 import './scripts/pingServer.js'; // Runs in background async
 
@@ -39,6 +40,7 @@ app.get('/api', (req, res) => {
 app.use('/api/user', userRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/listing', listingRouter);
+app.use('/api/phone', phoneRouter);
 
 app.use(express.static(path.join(__dirname, '/gallery/dist')));
 // If you use create react app then change the
